@@ -400,6 +400,7 @@ class TestDotRound1Regressions(unittest.TestCase):
             for p in (
                 os.path.join(win_copy, "app_entry.py"),
                 os.path.join(win_copy, "PORTABLE_README.txt"),
+                os.path.join(win_copy, "PORTABLE_README_EN.txt"),
                 os.path.join(limits_copy, "codex_limits_core.py"),
                 os.path.join(limits_copy, "window_tracker.py"),
                 os.path.join(limits_copy, "codex_limits.pyw"),

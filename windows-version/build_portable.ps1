@@ -130,7 +130,8 @@ $buildDir = Join-Path $winDir ("build_" + $runTag)
 $stageDistDir = Join-Path $distRoot ("_stage_" + $runTag)
 $backupDir = Join-Path $distRoot ("_prev_" + $runTag)
 $iconPath = Join-Path $launcherDir "codex-clean-s.ico"
-$readmeSrc = Join-Path $winDir "PORTABLE_README.txt"
+$readmeEnSrc = Join-Path $winDir "PORTABLE_README_EN.txt"
+$readmeRuSrc = Join-Path $winDir "PORTABLE_README.txt"
 
 Assert-SafeBoundaryDir -Root $winDir -Target $stagingDir
 Assert-SafeBoundaryDir -Root $winDir -Target $buildDir
@@ -145,7 +146,8 @@ $requiredInputs = @(
     (Join-Path $limitsDir "codex_limits.pyw"),
     (Join-Path $launcherDir "start_codex.pyw"),
     $iconPath,
-    $readmeSrc
+    $readmeEnSrc,
+    $readmeRuSrc
 )
 foreach ($p in $requiredInputs) {
     if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
@@ -245,7 +247,8 @@ try {
     Assert-SafeBoundaryDir -Root $stageDistDir -Target $rawOutDir
 
     New-Item -ItemType Directory -Path (Join-Path $rawOutDir "data") -Force | Out-Null
-    Copy-Item -LiteralPath $readmeSrc -Destination (Join-Path $rawOutDir "README.txt")
+    Copy-Item -LiteralPath $readmeEnSrc -Destination (Join-Path $rawOutDir "README.txt")
+    Copy-Item -LiteralPath $readmeRuSrc -Destination (Join-Path $rawOutDir "README_RU.txt")
 
     # Re-validate existing distribution RIGHT BEFORE commit (data\ may have appeared during build!)
     Assert-PortableDataSafeToReplace -Root $winDir -DistDir $portableDir
