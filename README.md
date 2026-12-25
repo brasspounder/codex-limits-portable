@@ -1,5 +1,7 @@
 # Codex Limits (Windows Portable & Python)
 
+English | [Русский](README_RU.md)
+
 A lightweight launcher and floating rate-limit overlay for the official **OpenAI Codex Desktop** (`OpenAI.Codex` MSIX / `ChatGPT.exe`) app on Windows 10/11 (x64), with **up to 5 account slots**, **1-click account switching**, **full exit on `X`**, and **EN / RU UI**.
 
 Available in two forms:
