@@ -1,6 +1,10 @@
-# Codex Limits Portable (Windows)
+# Codex Limits (Windows Portable & Python)
 
-A lightweight, **installer-free portable Windows 10/11 (x64)** launcher and floating rate-limit overlay for the official **OpenAI Codex Desktop** (`OpenAI.Codex` MSIX / `ChatGPT.exe`) app, with **up to 5 account slots**, **1-click account switching**, **full exit on `X`**, and **EN / RU UI**.
+A lightweight launcher and floating rate-limit overlay for the official **OpenAI Codex Desktop** (`OpenAI.Codex` MSIX / `ChatGPT.exe`) app on Windows 10/11 (x64), with **up to 5 account slots**, **1-click account switching**, **full exit on `X`**, and **EN / RU UI**.
+
+Available in two forms:
+1. **Windows Portable (`.zip`)** — installer-free PyInstaller `--onedir --windowed` bundle (`CodexFullExit.exe`), no Python or Qt required.
+2. **Pure Python (`codex-limits/` + `codex-launcher/`)** — lightweight source install.
 
 ![Codex Limits overlay attached to OpenAI Codex Desktop](assets/screenshot.jpg)
 
@@ -55,6 +59,24 @@ CodexFullExit.exe --allow-tray        Do not kill background Codex helpers when 
 CodexFullExit.exe --standalone        Run only the limits overlay (wait for Codex window)
 CodexFullExit.exe --print-paths       Print resolved portable paths as JSON and exit
 CodexFullExit.exe --smoke-test        Instantiate the UI offscreen and exit
+```
+
+## Quick Start (Run from Python Source)
+
+Prerequisites: Windows 10/11 (x64), Python 3.12+ (`python` in `PATH`), installed **OpenAI.Codex** Desktop app.
+
+```powershell
+git clone https://github.com/brasspounder/codex-limits-portable.git
+cd codex-limits-portable
+
+python -m venv .venv
+.venv\Scripts\python -m pip install PySide6
+
+# Launch Codex + floating limits overlay (full exit on X)
+.venv\Scripts\pythonw codex-launcher\start_codex.pyw
+
+# Or launch only the floating limits overlay (stores slots in %USERPROFILE%\.codex-slots\)
+.venv\Scripts\pythonw codex-limits\codex_limits.pyw
 ```
 
 ## Storage & Privacy
