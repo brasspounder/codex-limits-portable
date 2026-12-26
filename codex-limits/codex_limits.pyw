@@ -24,8 +24,8 @@ DIR_PATH = os.path.dirname(os.path.abspath(__file__))
 if DIR_PATH not in sys.path:
     sys.path.insert(0, DIR_PATH)
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -77,6 +77,7 @@ from window_tracker import (
     physical_to_logical,
     raise_topmost_keep_geom,
     release_mutex,
+    set_foreground_window,
     terminate_codex_desktop_processes,
 )
 
@@ -894,6 +895,10 @@ class SwitchWorker(QThread):
             self.finishedSwitch.emit(self.target_slot_id, ok, err_msg)
 
 
+BADGE_HEIGHT = 16
+BADGE_MIN_WIDTH = 28
+
+
 class BadgeWindow(QWidget):
     clicked = Signal()
     dragMoved = Signal(int, int)
@@ -909,28 +914,40 @@ class BadgeWindow(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setCursor(Qt.PointingHandCursor)
 
-        self._dot_color = QColor(COLOR_GRAY)
-        self._text = "0/5"
         self._hover = False
+        self._menu_open = False
         self._press_pos: QPoint | None = None
         self._dragging = False
         self._did_drag = False
         self._hwnd = 0
         self._lang = DEFAULT_LANGUAGE
+        self._summary_text = "—/5"
+        self._display_text = "--"
 
-        self._layout = QHBoxLayout(self)
-        self._layout.setContentsMargins(9, 4, 10, 4)
-        self._layout.setSpacing(6)
+        self._font = QFont("Segoe UI")
+        self._font.setPointSizeF(9.6)
+        self._font.setWeight(QFont.DemiBold)
 
-        self.dot = StatusDot(7)
-        self.lbl = QLabel("—/5")
-        self.lbl.setStyleSheet(
-            f"color: {COLOR_TEXT}; font-family: 'Segoe UI'; font-size: 11px; font-weight: 600; background: transparent;"
-        )
-        self._layout.addWidget(self.dot)
-        self._layout.addWidget(self.lbl)
-        self.adjustSize()
+        self._sync_size()
         self.setToolTip(tr("badge_tooltip", self._lang))
+
+    @property
+    def is_menu_open(self) -> bool:
+        return self._menu_open
+
+    @property
+    def summary_text(self) -> str:
+        return self._summary_text
+
+    @property
+    def display_text(self) -> str:
+        return self._display_text
+
+    def _sync_size(self) -> None:
+        fm = QFontMetrics(self._font)
+        w = max(BADGE_MIN_WIDTH, fm.horizontalAdvance(self._display_text) + 10)
+        if self.width() != w or self.height() != BADGE_HEIGHT:
+            self.setFixedSize(w, BADGE_HEIGHT)
 
     def ensure_native_style(self) -> int:
         if not self._hwnd:
@@ -940,36 +957,39 @@ class BadgeWindow(QWidget):
 
     def update_summary(self, summary: dict[str, Any], loading: bool = False, lang: str = DEFAULT_LANGUAGE) -> None:
         self._lang = normalize_language(lang)
-        self.setToolTip(tr("badge_tooltip", self._lang))
-        color = state_color(summary["badge_state"])
-        self._dot_color = QColor(color)
-        self.dot.set_color(color)
         signed = summary["signed_count"]
         free = summary["free_count"]
         pct = summary["active_pct"]
         if loading and signed == 0:
             txt = "…"
+            disp = "…"
         elif pct is not None:
             txt = f"{free}/{signed} · {pct}%"
+            disp = f"{pct}%"
         elif signed > 0:
             txt = f"{free}/{signed}"
+            disp = "--"
         else:
             txt = tr("badge_empty", self._lang)
-        self.lbl.setText(txt)
-        self.adjustSize()
+            disp = "--"
+        self._summary_text = txt
+        self._display_text = disp
+        self._sync_size()
+        self.setToolTip(f"{txt} — {tr('badge_tooltip', self._lang)}")
         self.update()
 
     def paintEvent(self, _event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        rect = self.rect().adjusted(1, 1, -1, -1)
+        p.setRenderHint(QPainter.TextAntialiasing)
+        rect = QRectF(0.0, 0.0, float(self.width()), float(self.height()))
         path = QPainterPath()
-        path.addRoundedRect(rect, rect.height() / 2.0, rect.height() / 2.0)
-        bg = QColor(36, 36, 42, 232) if self._hover else QColor(24, 24, 28, 212)
-        border = QColor(255, 255, 255, 58) if self._hover else QColor(255, 255, 255, 34)
+        path.addRoundedRect(rect, 3.5, 3.5)
+        bg = QColor(38, 38, 44, 250) if self._hover else QColor(22, 22, 26, 242)
         p.fillPath(path, bg)
-        p.setPen(QPen(border, 1))
-        p.drawPath(path)
+        p.setFont(self._font)
+        p.setPen(QColor(COLOR_YELLOW))
+        p.drawText(self.rect(), Qt.AlignCenter, self._display_text)
 
     def enterEvent(self, _event) -> None:
         self._hover = True
@@ -986,7 +1006,15 @@ class BadgeWindow(QWidget):
             self._dragging = bool(event.modifiers() & Qt.ShiftModifier)
             event.accept()
         elif event.button() == Qt.RightButton:
-            menu = QMenu(self)
+            event.accept()
+
+    def _open_context_menu(self, global_pos: QPoint) -> None:
+        if self._menu_open:
+            return
+        self._menu_open = True
+        menu = QMenu(None)
+        try:
+            menu.setWindowFlags(Qt.Popup | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
             menu.setStyleSheet(
                 "QMenu { background: #26262b; color: #f5f5f7; border: 1px solid rgba(255,255,255,0.14); "
                 "border-radius: 8px; padding: 4px; font-size: 12px; }"
@@ -998,7 +1026,16 @@ class BadgeWindow(QWidget):
             a_rst = menu.addAction(tr("menu_reset_pos", self._lang))
             menu.addSeparator()
             a_quit = menu.addAction(tr("menu_quit", self._lang))
-            chosen = menu.exec(event.globalPosition().toPoint())
+            anchor = QPoint(global_pos.x(), self.frameGeometry().bottom() + 18)
+
+            def _focus_menu() -> None:
+                if menu.isVisible():
+                    set_foreground_window(int(menu.winId()))
+                    menu.activateWindow()
+                    menu.raise_()
+
+            QTimer.singleShot(0, _focus_menu)
+            chosen = menu.exec(anchor)
             if chosen == a_open:
                 self.clicked.emit()
             elif chosen == a_ref:
@@ -1007,6 +1044,9 @@ class BadgeWindow(QWidget):
                 self.resetPosRequested.emit()
             elif chosen == a_quit:
                 self.quitRequested.emit()
+        finally:
+            menu.deleteLater()
+            self._menu_open = False
 
     def mouseMoveEvent(self, event) -> None:
         if self._press_pos is not None and self._dragging:
@@ -1028,6 +1068,10 @@ class BadgeWindow(QWidget):
             self._dragging = False
             self._did_drag = False
             event.accept()
+        elif event.button() == Qt.RightButton:
+            event.accept()
+            pos = event.globalPosition().toPoint()
+            QTimer.singleShot(0, lambda p=pos: self._open_context_menu(p))
 
 
 class LimitsPanel(QWidget):
@@ -1694,7 +1738,7 @@ class OverlayController:
         pw = self.panel.width()
         ph = self.panel.sizeHint().height()
         x = bg.right() - pw + 1
-        y = bg.bottom() + 8
+        y = bg.bottom() + 18
         screen = QGuiApplication.screenAt(bg.center()) or QGuiApplication.primaryScreen()
         if screen:
             avail = screen.availableGeometry()
@@ -1768,11 +1812,13 @@ class OverlayController:
         )
 
         own_hwnds = {h for h in (self.badge._hwnd, self.panel._hwnd) if h}
-        occluded = (not self.panel_open) and is_region_occluded(
+        popup_open = self.badge.is_menu_open or QApplication.activePopupWidget() is not None
+        ignore_pids = set(self.tracker._pids) | {os.getpid()}
+        occluded = (not self.panel_open) and (not popup_open) and is_region_occluded(
             hwnd,
             (x1_p, y1_p, x2_p, y2_p),
             own_hwnds,
-            target_pids=self.tracker._pids,
+            target_pids=ignore_pids,
         )
         if occluded:
             if self.badge_visible:

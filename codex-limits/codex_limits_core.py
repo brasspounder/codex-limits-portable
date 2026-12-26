@@ -35,8 +35,9 @@ DEFAULT_REFRESH_INTERVAL_SEC = 900
 DEFAULT_INACTIVE_REFRESH_INTERVAL_SEC = 1800
 DEFAULT_PANEL_OPEN_REFRESH_AGE_SEC = 300
 DEFAULT_SWITCH_LOCK_TTL_SEC = 35.0
-DEFAULT_X_OFFSET_FROM_RIGHT = 186
-DEFAULT_Y_OFFSET_FROM_TOP = 6
+DEFAULT_X_OFFSET_FROM_RIGHT = 171
+DEFAULT_Y_OFFSET_FROM_TOP = 11
+_LEGACY_DEFAULT_BADGE_POSITIONS = {(186, 6), (186, 11)}
 MAX_LOG_BYTES = 256 * 1024
 DEFAULT_LABELS = [
     "Codex (основной)",
@@ -1118,6 +1119,9 @@ class SlotStore:
                     base["ui"][key] = max(lo, min(hi, n))
                 except Exception:
                     base["ui"][key] = default_val
+            if (base["ui"]["x_offset_from_right"], base["ui"]["y_offset_from_top"]) in _LEGACY_DEFAULT_BADGE_POSITIONS:
+                base["ui"]["x_offset_from_right"] = DEFAULT_X_OFFSET_FROM_RIGHT
+                base["ui"]["y_offset_from_top"] = DEFAULT_Y_OFFSET_FROM_TOP
             dm = str(raw_ui.get("display_mode") or "remaining").strip().lower()
             base["ui"]["display_mode"] = dm if dm in ("remaining", "used") else "remaining"
             base["ui"]["language"] = normalize_language(str(raw_ui.get("language") or DEFAULT_LANGUAGE))

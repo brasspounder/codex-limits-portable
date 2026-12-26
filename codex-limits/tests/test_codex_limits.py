@@ -1049,7 +1049,15 @@ class TestLocalizationAndSettingsMenu(unittest.TestCase):
             self.assertEqual(panel.cards[2].title_lbl.text(), "Custom Work")
             self.assertEqual(panel.cards[2].action_btn.text(), "Sign in")
             self.assertEqual(panel.cards[3].msg_lbl.text(), "Network error reading limits")
-            self.assertEqual(badge.lbl.text(), "0 acc")
+            self.assertEqual(badge.height(), ui_mod.BADGE_HEIGHT)
+            self.assertGreaterEqual(badge.width(), ui_mod.BADGE_MIN_WIDTH)
+            self.assertEqual(badge.display_text, "--")
+            self.assertEqual(badge.summary_text, "0 acc")
+            self.assertIn("0 acc", badge.toolTip())
+
+            badge.update_summary({"badge_state": "free", "signed_count": 2, "free_count": 2, "active_pct": 100}, lang="en")
+            self.assertEqual(badge.display_text, "100%")
+            self.assertIn("2/2 · 100%", badge.toolTip())
 
             menu_en, actions_en = panel._build_settings_menu()
             self.assertIn("Used %", actions_en["used"].text())
@@ -1066,7 +1074,9 @@ class TestLocalizationAndSettingsMenu(unittest.TestCase):
             self.assertEqual(panel.cards[1].title_lbl.text(), "Codex (основной)")
             self.assertEqual(panel.cards[1].active_chip.text(), "Активен")
             self.assertEqual(panel.cards[2].action_btn.text(), "Войти")
-            self.assertEqual(badge.lbl.text(), "0 акк")
+            self.assertEqual(badge.summary_text, "0 акк")
+            self.assertEqual(badge.display_text, "--")
+            self.assertIn("0 акк", badge.toolTip())
 
             menu_ru, actions_ru = panel._build_settings_menu()
             self.assertIn("Осталось %", actions_ru["remaining"].text())
